@@ -158,6 +158,15 @@
     border-bottom-left-radius: .25rem;
 }
 
+.linkOwn {
+    color: white;
+}
+
+.linkOther {
+    text-decoration: none;
+    color: var(--link-color);
+}
+
 .bubbleTime {
     display: block;
     margin-top: .1875rem;
