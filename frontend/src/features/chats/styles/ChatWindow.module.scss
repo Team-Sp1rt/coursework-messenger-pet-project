@@ -160,11 +160,21 @@
 
 .linkOwn {
     color: white;
+    transition: 0.3s ease;
+
+    &:hover {
+        text-decoration: none;
+    }
 }
 
 .linkOther {
     text-decoration: none;
     color: var(--link-color);
+    transition: 0.3s ease;
+
+    &:hover {
+        text-decoration: underline;
+    }
 }
 
 .bubbleTime {
