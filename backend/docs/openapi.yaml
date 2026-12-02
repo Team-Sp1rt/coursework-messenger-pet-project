@@ -408,7 +408,7 @@ components:
             - THREAT_FOUND
           description: |
             NO_THREATS_FOUND — известные угрозы не обнаружены.
-            THREAT_FOUND — обнаружена известная угроза.
+            THREAT_FOUND — обнаружена хотя бы одна известная угроза.
           example: THREAT_FOUND
         threatTypes:
           type: array
