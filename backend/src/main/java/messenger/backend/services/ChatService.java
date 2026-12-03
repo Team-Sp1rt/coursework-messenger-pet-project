@@ -77,7 +77,7 @@ public class ChatService {
     }
 
     public MessagePage getChatMessages(Long chatId, Long beforeMessageId, Integer limit) {
-        if (!isMessageFromChat(chatId, beforeMessageId)) {
+        if (beforeMessageId != null && !isMessageFromChat(chatId, beforeMessageId)) {
             throw new DatabaseException(
                     "NO_SUCH_MESSAGE", HttpStatus.NOT_FOUND,
                     "GetChatMessages failed due to NoSuchMessageException:"
