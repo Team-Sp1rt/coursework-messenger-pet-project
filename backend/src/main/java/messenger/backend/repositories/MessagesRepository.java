@@ -86,7 +86,7 @@ public class MessagesRepository {
         String sql = """
             SELECT * FROM messages
             WHERE chat_id = ?
-            ORDER BY created_at DESC, id DESC
+            ORDER BY id DESC
             LIMIT ?;
             """;
 
@@ -107,7 +107,7 @@ public class MessagesRepository {
         String sql = """
             SELECT * FROM messages
             WHERE chat_id = ? AND id < ?
-            ORDER BY created_at DESC, id DESC
+            ORDER BY id DESC
             LIMIT ?;
             """;
 
