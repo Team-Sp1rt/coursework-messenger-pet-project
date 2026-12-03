@@ -125,28 +125,6 @@ public class MessagesRepository {
         }
     }
 
-    public List<MessageDto> getNMessagesInTheChatBeforeMessage(Integer n, Long chatID, MessageDto message) throws SQLException {
-        String sql = """
-            SELECT * FROM messages
-            WHERE chat_id = ? AND created_at < ?
-            ORDER BY created_at DESC, id DESC
-            LIMIT ?;
-            """;
-
-        Connection connection = DataSourceUtils.getConnection(dataSource);
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setLong(1, chatID);
-            preparedStatement.setObject(2, message.createdAt());
-            preparedStatement.setInt(3, n);
-
-            try (ResultSet resultSet = preparedStatement.executeQuery()) {
-                return mapResultSetToMessagesList(resultSet);
-            }
-        } finally {
-            DataSourceUtils.releaseConnection(connection, dataSource);
-        }
-    }
-
     public Long getUserIDByMessageID(Long messageID) throws SQLException, NoSuchMessageException {
         String sql = """
             SELECT user_id FROM messages
