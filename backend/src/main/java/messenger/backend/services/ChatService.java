@@ -77,6 +77,14 @@ public class ChatService {
     }
 
     public MessagePage getChatMessages(Long chatId, Long beforeMessageId, Integer limit) {
+        if (beforeMessageId != null && !isMessageFromChat(chatId, beforeMessageId)) {
+            throw new DatabaseException(
+                    "NO_SUCH_MESSAGE", HttpStatus.NOT_FOUND,
+                    "GetChatMessages failed due to NoSuchMessageException:"
+            );
+        }
+        //чтобы нельзя было перебором найти подходящий айди 404 летит
+
         List<MessageDto> dbMessages;
         try {
             if (beforeMessageId == null) {
@@ -86,11 +94,6 @@ public class ChatService {
             }
         } catch (SQLException e) {
             throw new DatabaseException("GetChatMessages failed due to SQLException: " + e.getMessage(), e);
-        } catch (NoSuchMessageException e) {
-            throw new DatabaseException(
-                    "NO_SUCH_MESSAGE", HttpStatus.NOT_FOUND,
-                    "GetChatMessages failed due to NoSuchMessageException: " + e.getMessage(), e
-            );
         }
 
         boolean hasMore = dbMessages.size() > limit;
@@ -103,6 +106,20 @@ public class ChatService {
 
         return hasMore ? new MessagePage(apiMessages, apiMessages.getLast().getId())
                 : new MessagePage(apiMessages, null);
+    }
+
+    private boolean isMessageFromChat(Long chatId, Long messageId) {
+        try {
+            return messagesRepository.getMessageById(messageId).chatID().equals(chatId);
+        }
+        catch (NoSuchMessageException e) {
+            throw new DatabaseException(
+                    "NO_SUCH_MESSAGE", HttpStatus.NOT_FOUND,
+                    "GetChatMessages failed due to NoSuchMessageException: " + e.getMessage(), e
+            );
+        } catch (SQLException e) {
+            throw new DatabaseException("getMessageById failed due to unknown SQLException: " + e.getMessage(), e);
+        }
     }
 
     public ChatListResponse getChats(Long userId) {
