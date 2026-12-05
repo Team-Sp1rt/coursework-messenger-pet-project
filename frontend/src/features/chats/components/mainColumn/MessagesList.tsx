@@ -6,6 +6,7 @@ import { Copy, Pencil, Trash2 } from 'lucide-react';
 import DeleteMessageModal from './DeleteMessagesModal';
 import Linkify from "linkify-react";
 import { checkLinkRequest } from "../../api/messages.ts";
+import LinkConfirmModal from "../LinkConfirmModal.tsx";
 
 interface MessagesListProps {
     chatId: string,
@@ -32,6 +33,11 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
 
     const [deleteMessageId, setDeleteMessageId] = useState<string | null>(null);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; message: ChatMessageUI } | null>(null);
+    const [pendingLink, setPendingLink] = useState<{
+        href: string;
+        isThreat: boolean;
+        threatTypes: string[];
+    } | null>(null);
 
     useEffect(() => {
         if (chatId === prevChatIdRef.current) return;
@@ -130,24 +136,15 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
 
         const result = await checkLinkRequest({ url: href }).catch(() => null);
 
-        if (!result) {
-            const proceedAnyway = window.confirm(
-                'Не удалось проверить ссылку. Открыть всё равно?'
-            );
-            if (proceedAnyway) {
-                window.open(href, '_blank', 'noopener,noreferrer');
-            }
-            return;
-        }
+        setPendingLink({
+            href,
+            isThreat: result?.status === 'THREAT_FOUND',
+            threatTypes: result?.threatTypes ?? [],
+        });
 
-        if (result.status === 'THREAT_FOUND') {
-            const proceed = window.confirm(
-                `Внимание! Ссылка может быть опасна (${result.threatTypes.join(', ')}). Всё равно перейти?`
-            );
-            if (!proceed) return;
+        if (result?.status !== 'THREAT_FOUND') {
+            window.open(href, '_blank', 'noopener,noreferrer');
         }
-
-        window.open(href, '_blank', 'noopener,noreferrer');
     };
 
     const buildMenuItems = (message: ChatMessageUI): ContextMenuItem[] => {
@@ -209,7 +206,7 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
                                     attributes: {
                                         onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
                                             const href = (e.target as HTMLAnchorElement).href;
-                                            handleLinkClick(e, href).then();
+                                            handleLinkClick(e, href);
                                         }
                                     }
                                 }
@@ -237,6 +234,17 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
                     onConfirm={() => {
                         onDeleteMessage(deleteMessageId);
                         setDeleteMessageId(null);
+                    }}
+                />
+            )}
+
+            {pendingLink?.isThreat && (
+                <LinkConfirmModal
+                    href={pendingLink.href}
+                    onCancel={() => setPendingLink(null)}
+                    onConfirm={() => {
+                        window.open(pendingLink.href, '_blank', 'noopener,noreferrer');
+                        setPendingLink(null);
                     }}
                 />
             )}
