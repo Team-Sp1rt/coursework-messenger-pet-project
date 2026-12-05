@@ -2,11 +2,12 @@ import styles from '../../styles/ChatWindow.module.scss'
 import ChatWindowHeader from './ChatWindowHeader'
 import MessagesList from './MessagesList'
 import MessageInput from './MessageInput'
-import type { Chat, ChatMessageUI } from '../../types'
+import type { Chat, ChatMessageUI, UserSummary } from '../../types'
 import { useEffect } from 'react'
 
 interface ChatWindowProps {
     chat: Chat | null
+    draftUser?: UserSummary | null
     messages: ChatMessageUI[]
     hasMoreHistory: boolean
     isLoadingOlder: boolean
@@ -20,9 +21,11 @@ interface ChatWindowProps {
     onCancelEdit: () => void
 }
 
-function ChatWindow({ chat, messages, hasMoreHistory, isLoadingOlder, onLoadMore, onSend, onClose, onEditMessage, onDeleteMessage, editingMessage, onSubmitEdit, onCancelEdit }: ChatWindowProps) {
+function ChatWindow({ chat, draftUser, messages, hasMoreHistory, isLoadingOlder, onLoadMore, onSend, onClose, onEditMessage, onDeleteMessage, editingMessage, onSubmitEdit, onCancelEdit }: ChatWindowProps) {
+    const isOpen = !!chat || !!draftUser;
+
     useEffect(() => {
-        if (!chat) return;
+        if (!isOpen) return;
 
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape' && !editingMessage) {
@@ -32,9 +35,9 @@ function ChatWindow({ chat, messages, hasMoreHistory, isLoadingOlder, onLoadMore
 
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
-    }, [chat, onClose, editingMessage]);
-    
-    if (!chat) {
+    }, [isOpen, onClose, editingMessage]);
+
+    if (!isOpen) {
         return (
             <div className={styles.chatWindow}>
                 <div className={styles.emptyState}>
@@ -47,11 +50,20 @@ function ChatWindow({ chat, messages, hasMoreHistory, isLoadingOlder, onLoadMore
         )
     }
 
+    const headerChat: Chat = chat ?? {
+        id: `draft-${draftUser!.id}`,
+        name: draftUser!.username,
+        lastMessage: '',
+        time: '',
+        lastMessageAt: null,
+        lastMessageId: null,
+    };
+
     return (
         <div className={styles.chatWindow}>
-            <ChatWindowHeader chat={chat} />
+            <ChatWindowHeader chat={headerChat} />
             <MessagesList
-                chatId={chat.id}
+                chatId={headerChat.id}
                 messages={messages}
                 hasMore={hasMoreHistory}
                 isLoadingOlder={isLoadingOlder}

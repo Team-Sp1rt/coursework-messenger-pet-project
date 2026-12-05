@@ -40,6 +40,8 @@ function ChatsPage() {
     const [activeFolder, setActiveFolder] = useState('all');
     const [isFocused, setIsFocused] = useState(false);
 
+    const [pendingUser, setPendingUser] = useState<UserSummary | null>(null);
+
     const [editingMessage, setEditingMessage] = useState<ChatMessageUI | null>(null);
 
     const handleChatEvent = (chatId: number, event: ChatEvent) => {
@@ -61,7 +63,7 @@ function ChatsPage() {
         }
     };
 
-    const { sendMessage, editMessage, deleteMessage } = useChatSocket({
+    const { sendMessage, editMessage, deleteMessage, subscribeChat } = useChatSocket({
         token,
         chatIds,
         onEvent: handleChatEvent,
@@ -74,6 +76,7 @@ function ChatsPage() {
     });
 
     const openChat = (chatId: string) => {
+        setPendingUser(null);
         setActiveChatId(chatId);
         handleCancelEdit();
         loadHistory(chatId);
@@ -81,27 +84,40 @@ function ChatsPage() {
 
     const closeChat = () => {
         setActiveChatId(null);
+        setPendingUser(null);
     };
 
-    const handleSelectUser = async (user: UserSummary) => {
+    const handleSelectUser = (user: UserSummary) => {
         reset();
         setIsFocused(false);
+        handleCancelEdit();
 
         const existingChatId = findChatIdByMember(user.id);
         if (existingChatId) {
+            setPendingUser(null);
             openChat(existingChatId);
             return;
         }
 
-        const chatId = await createChatWithUser(user);
-        openChat(chatId);
+        setActiveChatId(null);
+        setPendingUser(user);
     };
 
-    const handleSendMessage = (content: string) => {
-        if (!activeChatId) return;
- 
-        sendMessage(Number(activeChatId), content);
-    }
+    const handleSendMessage = async (content: string) => {
+        if (activeChatId) {
+            sendMessage(Number(activeChatId), content);
+            return;
+        }
+
+        if (!pendingUser) return;
+
+        const chatId = await createChatWithUser(pendingUser);
+        subscribeChat(Number(chatId));
+        setPendingUser(null);
+        setActiveChatId(chatId);
+        loadHistory(chatId);
+        sendMessage(Number(chatId), content);
+    };
 
     const handleEditMessage = (message: ChatMessageUI) => {
         setEditingMessage(message);
@@ -165,6 +181,7 @@ function ChatsPage() {
             <div className={styles.chatWindowWrapper}>
                 <ChatWindow
                     chat={activeChat}
+                    draftUser={pendingUser}
                     messages={activeChatId ? messagesByChat[activeChatId] ?? [] : []}
                     hasMoreHistory={activeChatId ? hasMoreHistory(activeChatId) : false}
                     isLoadingOlder={activeChatId ? isLoadingOlder(activeChatId) : false}

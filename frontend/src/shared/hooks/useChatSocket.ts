@@ -56,6 +56,15 @@ export function useChatSocket({ token, chatIds, onEvent, onChatCreated, onComman
         })
     };
 
+    const subscribeChat = (chatId: number) => {
+        const t = tokenRef.current;
+        if (!t) return;
+        if (subscriptionsRef.current.has(chatId)) return;
+
+        const sub = subscribeChatEvents(chatId, t, (event) => onEvent(chatId, event));
+        if (sub) subscriptionsRef.current.set(chatId, sub);
+    };
+
     useEffect(() => {
         chatIdsRef.current = chatIds;
         pruneStaleSubscriptions();
@@ -112,5 +121,5 @@ export function useChatSocket({ token, chatIds, onEvent, onChatCreated, onComman
         return true;
     }
 
-    return { sendMessage: send, editMessage: edit, deleteMessage: remove };
+    return { sendMessage: send, editMessage: edit, deleteMessage: remove, subscribeChat };
 }
