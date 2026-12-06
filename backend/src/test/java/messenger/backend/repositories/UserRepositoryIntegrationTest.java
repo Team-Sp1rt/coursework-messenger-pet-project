@@ -6,6 +6,7 @@ import com.github.springtestdbunit.assertion.DatabaseAssertionMode;
 import messenger.backend.dtos.User;
 import messenger.backend.exceptions.repostitories.NoSuchUserException;
 import messenger.backend.generated.model.UserSummary;
+import messenger.backend.support.BaseDatabaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,32 +26,13 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
-@Testcontainers
-@Import(DbUnitTestConfig.class)
-@TestExecutionListeners(value = DbUnitTestExecutionListener.class, mergeMode = TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS)
-class UserRepositoryIntegrationTest {
-
-    @Container
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16")
-            .withDatabaseName("messenger")
-            .withUsername("messenger")
-            .withPassword("messenger");
-
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
-
+class UserRepositoryIntegrationTest  extends BaseDatabaseIntegrationTest {
     @Autowired
     UserRepository userRepository;
 
     @Test
     @DatabaseSetup(value = "/datasets/user/before-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
     @ExpectedDatabase(value = "/datasets/user/after-insert.xml", assertionMode = DatabaseAssertionMode.NON_STRICT)
-    @DatabaseTearDown(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.DELETE_ALL)
     void insertNewUser() throws SQLException {
         User newUser = new User(1L, "meow", "", LocalDate.of(2000, 1, 1));
         userRepository.insertNewUser(newUser);
@@ -58,7 +40,6 @@ class UserRepositoryIntegrationTest {
 
     @Test
     @DatabaseSetup(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
-    @DatabaseTearDown(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.DELETE_ALL)
     void getUserById()throws SQLException, NoSuchUserException {
         User expected = new User (1L, "meow", "", LocalDate.of(2000, 1, 1));
         User actual = userRepository.getUserByID(1L);
@@ -73,7 +54,6 @@ class UserRepositoryIntegrationTest {
 
     @Test
     @DatabaseSetup(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
-    @DatabaseTearDown(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.DELETE_ALL)
     void getUserSummaryByID() throws SQLException, NoSuchUserException {
         UserSummary expected = new UserSummary (1L, "meow");
         UserSummary actual = userRepository.getUserSummaryByID(1L);
@@ -88,7 +68,6 @@ class UserRepositoryIntegrationTest {
 
     @Test
     @DatabaseSetup(value = "/datasets/user/get-user-summaries.xml", type = DatabaseOperation.CLEAN_INSERT)
-    @DatabaseTearDown(value = "/datasets/user/get-user-summaries.xml", type = DatabaseOperation.DELETE_ALL)
     void getUserSummariesByIDs() throws SQLException, NoSuchUserException {
         List<UserSummary> expected = List.of(
                 new UserSummary(1L, "meow"),
@@ -102,7 +81,6 @@ class UserRepositoryIntegrationTest {
 
     @Test
     @DatabaseSetup(value = "/datasets/user/get-n-user-summaries-starting-with-substring.xml", type = DatabaseOperation.CLEAN_INSERT)
-    @DatabaseTearDown(value = "/datasets/user/get-n-user-summaries-starting-with-substring.xml", type = DatabaseOperation.DELETE_ALL)
     void getNUserSummariesStartingWithSubstring() throws SQLException, NoSuchUserException {
         List<UserSummary> expected = new ArrayList<>(List.of(
                 new UserSummary(3L, "123meow-meow"),
@@ -123,7 +101,6 @@ class UserRepositoryIntegrationTest {
 
     @Test
     @DatabaseSetup(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
-    @DatabaseTearDown(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.DELETE_ALL)
     void changeUserBioByIDReturnsUser() throws SQLException, NoSuchUserException {
         User expected = new User(1L, "meow", "meow-meow-meow", LocalDate.of(2000, 1, 1));
         User actual = userRepository.changeUserBioByIDReturnsUser(1L, "meow-meow-meow");

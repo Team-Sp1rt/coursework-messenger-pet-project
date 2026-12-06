@@ -5,44 +5,19 @@ import messenger.backend.dtos.NewMessage;
 import messenger.backend.dtos.User;
 import messenger.backend.exceptions.repostitories.ReposException;
 import messenger.backend.exceptions.repostitories.NoSuchMessageException;
-import org.junit.jupiter.api.BeforeEach;
+import messenger.backend.support.BaseDatabaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import javax.sql.DataSource;
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
-@Testcontainers
-public class MessagesRepositoryIntegrationTest {
-    @Container
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16")
-            .withDatabaseName("messenger")
-            .withUsername("messenger")
-            .withPassword("messenger");
 
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
-
+public class MessagesRepositoryIntegrationTest extends BaseDatabaseIntegrationTest {
     @Autowired
     AuthorisationRepository authorisationRepository;
     @Autowired
@@ -51,8 +26,7 @@ public class MessagesRepositoryIntegrationTest {
     ChatsRepository chatsRepository;
     @Autowired
     MessagesRepository messagesRepository;
-    @Autowired
-    DataSource dataSource;
+
 
     private final int FIRST_USER = 0;
     private final int SECOND_USER = 1;
@@ -60,14 +34,6 @@ public class MessagesRepositoryIntegrationTest {
     private final int SECOND_CHAT = 3;
     private final int FIRST_MESSAGE = 4;
     private final int SECOND_MESSAGE = 5;
-
-    @BeforeEach
-    void cleanDatabase() throws SQLException {
-        try (Connection conn = dataSource.getConnection();
-             Statement stmt = conn.createStatement()) {
-            stmt.execute("TRUNCATE TABLE authorisation, users, chat_members, chats, messages RESTART IDENTITY");
-        }
-    }
 
     @Test
     void insertNewMessageReturnsMessage_returnsCorrectMessage()
@@ -114,7 +80,7 @@ public class MessagesRepositoryIntegrationTest {
         List<Long> ids = givenFilledAllTablesReturnsListOfIDs();
 
         List<MessageDto> messagesList = messagesRepository.getNMessagesInTheChatBeforeMessageWithID(
-                10, ids.get(FIRST_CHAT), 3L);
+                10, ids.get(FIRST_CHAT), ids.getLast());
 
         thenMessagesListShouldBeCorrect(messagesList, ids);
     }

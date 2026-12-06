@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dataset>
+    <authorisation id="1" login="alex" password_hash="unused"/>
+    <authorisation id="2" login="boris" password_hash="unused"/>
+    <authorisation id="3" login="casey" password_hash="unused"/>
+
+    <users id="1" username="alex" bio="" birthday="2000-01-01"/>
+    <users id="2" username="boris" bio="" birthday="2000-01-01"/>
+    <users id="3" username="casey" bio="" birthday="2000-01-01"/>
+
+    <chats id="10"/>
+    <chats id="20"/>
+    <chats id="30"/>
+
+    <chat_members chat_id="10" user_id="1"/>
+    <chat_members chat_id="10" user_id="2"/>
+    <chat_members chat_id="20" user_id="1"/>
+    <chat_members chat_id="20" user_id="3"/>
+    <chat_members chat_id="30" user_id="2"/>
+    <chat_members chat_id="30" user_id="3"/>
+</dataset>

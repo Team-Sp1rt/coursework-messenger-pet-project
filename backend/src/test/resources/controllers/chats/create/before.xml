@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dataset>
+    <authorisation id="1" login="alex" password_hash="unused"/>
+    <authorisation id="2" login="boris" password_hash="unused"/>
+
+    <users id="1" username="alex" bio="" birthday="2000-01-01"/>
+    <users id="2" username="boris" bio="" birthday="2000-01-01"/>
+</dataset>

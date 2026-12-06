@@ -1,20 +1,12 @@
 package messenger.backend.repositories;
 
 import messenger.backend.dtos.User;
-import org.junit.jupiter.api.BeforeEach;
+import messenger.backend.support.BaseDatabaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import javax.sql.DataSource;
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,22 +15,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
-@Testcontainers
-public class ChatMembersRepositoryIntegrationTest {
-    @Container
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16")
-            .withDatabaseName("messenger")
-            .withUsername("messenger")
-            .withPassword("messenger");
-
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
-
+public class ChatMembersRepositoryIntegrationTest  extends BaseDatabaseIntegrationTest {
     @Autowired
     AuthorisationRepository authorisationRepository;
     @Autowired
@@ -47,21 +24,12 @@ public class ChatMembersRepositoryIntegrationTest {
     ChatsRepository chatsRepository;
     @Autowired
     ChatMembersRepository chatMembersRepository;
-    @Autowired
-    DataSource dataSource;
+
 
     private final int FIRST_USER = 0;
     private final int SECOND_USER = 1;
     private final int FIRST_CHAT = 2;
     private final int SECOND_CHAT = 3;
-
-    @BeforeEach
-    void cleanDatabase() throws SQLException {
-        try (Connection conn = dataSource.getConnection();
-             Statement stmt = conn.createStatement()) {
-            stmt.execute("TRUNCATE TABLE authorisation, users, chat_members, chats, messages RESTART IDENTITY");
-        }
-    }
 
     @Test
     void insertNewChatMember_thenGetAllMembersOfTheChat_returnsSetWithCorrectData() throws SQLException {
