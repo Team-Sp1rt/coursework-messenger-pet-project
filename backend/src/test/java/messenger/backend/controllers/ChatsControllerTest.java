@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class ChatsControllerIntegrationTest extends BaseRestIntegrationTest {
+class ChatsControllerTest extends BaseRestIntegrationTest {
 
     @Test
     @DatabaseSetup("/controllers/chats/list/before.xml")

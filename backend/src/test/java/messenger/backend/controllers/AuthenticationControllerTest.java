@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-class AuthenticationControllerIntegrationTest extends BaseRestIntegrationTest {
+class AuthenticationControllerTest extends BaseRestIntegrationTest {
 
     @Test
     @ExpectedDatabase(
