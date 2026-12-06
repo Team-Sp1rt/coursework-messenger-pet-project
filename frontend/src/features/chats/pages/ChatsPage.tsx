@@ -5,7 +5,7 @@ import styles from '../styles/Chats.module.css'
 import { useAuth } from '../../../shared/context/AuthContext'
 
 import type { ChatEvent } from '../typesWs'
-import type { ChatMessageUI, Folder, UserSummary } from '../types.ts'
+import type {ChatMessageUI, ChatSummaryDto, Folder, UserSummary} from '../types.ts'
 
 import { useChatSocket } from '../../../shared/hooks/useChatSocket'
 import { useNotice } from '../hooks/UseNotice'
@@ -30,7 +30,7 @@ function ChatsPage() {
     const { token, userId: currentUserId, logout } = useAuth();
 
     const { chats, chatIds, setLastMessage, findChatIdByMember, createChatWithUser, addChatFromEvent, applyMessageEdited, reloadChats } = useChats({ currentUserId });
-    const { messagesByChat, loadHistory, loadOlderMessages,
+    const { messagesByChat, initEmptyHistory, loadHistory, loadOlderMessages,
         hasMoreHistory, isLoadingOlder, appendMessage, replaceMessage, removeMessage } = useChatMessages(currentUserId);
     const { query, setQuery, results, isSearching, reset } = useUserSearch(currentUserId);
 
@@ -63,11 +63,16 @@ function ChatsPage() {
         }
     };
 
+    const handleChatCreated = (chat: ChatSummaryDto) => {
+        addChatFromEvent(chat);
+        subscribeChat(chat.id);
+    };
+
     const { sendMessage, editMessage, deleteMessage, subscribeChat } = useChatSocket({
         token,
         chatIds,
         onEvent: handleChatEvent,
-        onChatCreated: addChatFromEvent,
+        onChatCreated: handleChatCreated,
         onCommandError: (error) => notifyInfo(friendlyErrorMessage(error.code)),
         onFatalError: (message, isAuthError) => {
             notifyError(isAuthError ? 'Session expired; please log in again' : `Connection lost: ${message}`);
@@ -115,7 +120,7 @@ function ChatsPage() {
         subscribeChat(Number(chatId));
         setPendingUser(null);
         setActiveChatId(chatId);
-        loadHistory(chatId);
+        initEmptyHistory(chatId);
         sendMessage(Number(chatId), content);
     };
 
