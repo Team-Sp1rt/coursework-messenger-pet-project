@@ -416,7 +416,7 @@ Backend разделён на контроллеры, сервисы, репоз
 
 Все тесты прогоняются в GithubActions и служат обязательным условием перед влитием PR в мейн ветку.
 
-В `backend/src/test/java` находятся JUnit-тесты с Mockito, TestContainers и DBUnit. 
+В `backend/src/test/java` находятся JUnit-тесты с Mockito, MockMvc, TestContainers и DBUnit. 
 Протестирована работа сервисов, репозиториев, JWT/STOMP перехватчики, публикация событий, клиент внешней зависимости и её контроллер.
 
 ```sh
