@@ -35,16 +35,6 @@ public class ChatsRepositoryIntegrationTest {
 
     @Autowired
     ChatsRepository chatsRepository;
-    @Autowired
-    DataSource dataSource;
-
-    @BeforeEach
-    void cleanDatabase() throws SQLException {
-        try (Connection conn = dataSource.getConnection();
-             Statement stmt = conn.createStatement()) {
-            stmt.execute("TRUNCATE TABLE authorisation, users, chat_members, chats, messages RESTART IDENTITY");
-        }
-    }
 
     @Test
     void insertNewChatReturnsChatID_IDsShouldBeIncrementing() throws SQLException {
