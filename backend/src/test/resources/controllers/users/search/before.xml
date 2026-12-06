@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dataset>
+    <authorisation id="1" login="alex" password_hash="unused"/>
+    <authorisation id="2" login="alexander" password_hash="unused"/>
+    <authorisation id="3" login="boris" password_hash="unused"/>
+    <authorisation id="4" login="caleb" password_hash="unused"/>
+    <authorisation id="5" login="malcolm" password_hash="unused"/>
+    <authorisation id="6" login="sally" password_hash="unused"/>
+
+    <users id="1" username="alex" bio="" birthday="2000-01-01"/>
+    <users id="2" username="alexander" bio="" birthday="2000-01-01"/>
+    <users id="3" username="boris" bio="" birthday="2000-01-01"/>
+    <users id="4" username="caleb" bio="" birthday="2000-01-01"/>
+    <users id="5" username="malcolm" bio="" birthday="2000-01-01"/>
+    <users id="6" username="sally" bio="" birthday="2000-01-01"/>
+</dataset>

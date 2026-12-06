@@ -1,9 +1,11 @@
 
 package messenger.backend.messaging;
 
+import messenger.backend.support.BaseDatabaseIntegrationTest;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.converter.JacksonJsonMessageConverter;
@@ -19,7 +21,8 @@ import java.lang.reflect.Type;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
-abstract class BaseWebSocketIntegrationTest {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+abstract class BaseWebSocketIntegrationTest extends BaseDatabaseIntegrationTest {
 
     protected static final long TIMEOUT = 5;
 

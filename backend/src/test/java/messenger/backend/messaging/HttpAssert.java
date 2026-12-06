@@ -1,15 +1,20 @@
 package messenger.backend.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
 import java.util.Map;
 
 import messenger.backend.dtos.responses.AuthResponse;
 import messenger.backend.generated.model.Chat;
 import messenger.backend.generated.model.MessagePage;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,16 +33,14 @@ public class HttpAssert {
     }
 
 
-    public AuthResponse registerUser(String username, String login) {
+    public AuthResponse registerUser(String requestFile) throws IOException {
+        String requestBody = new ClassPathResource(requestFile)
+                .getContentAsString(UTF_8);
+
         return restClient.post()
                 .uri("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of(
-                        "username", username,
-                        "login", login,
-                        "password", "test-password-123",
-                        "birthday", "2000-01-01"
-                ))
+                .body(requestBody)
                 .exchange((request, response) -> {
                     byte[] responseBody = response.getBody().readAllBytes();
 

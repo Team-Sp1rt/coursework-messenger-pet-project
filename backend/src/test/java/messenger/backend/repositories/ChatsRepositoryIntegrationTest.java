@@ -1,5 +1,6 @@
 package messenger.backend.repositories;
 
+import messenger.backend.support.BaseDatabaseIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,22 +18,8 @@ import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@SpringBootTest
-@Testcontainers
-public class ChatsRepositoryIntegrationTest {
-    @Container
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16")
-            .withDatabaseName("messenger")
-            .withUsername("messenger")
-            .withPassword("messenger");
 
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
-
+public class ChatsRepositoryIntegrationTest  extends BaseDatabaseIntegrationTest {
     @Autowired
     ChatsRepository chatsRepository;
 

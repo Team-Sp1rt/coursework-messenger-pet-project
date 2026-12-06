@@ -1,0 +1,7 @@
+{
+  "id": 0,
+  "members": [
+    { "id": 1, "username": "alex" },
+    { "id": 2, "username": "boris" }
+  ]
+}

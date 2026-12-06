@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "id": 101,
+      "chatId": 10,
+      "userId": 1,
+      "content": "First message",
+      "createdAt": "ignored"
+    }
+  ],
+  "nextBeforeMessageId": null
+}

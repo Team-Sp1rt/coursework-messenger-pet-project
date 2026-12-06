@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "id": 10,
+      "members": [
+        { "id": 1, "username": "alex" },
+        { "id": 2, "username": "boris" }
+      ],
+      "lastMessage": null
+    },
+    {
+      "id": 20,
+      "members": [
+        { "id": 1, "username": "alex" },
+        { "id": 3, "username": "casey" }
+      ],
+      "lastMessage": null
+    }
+  ]
+}
