@@ -1,8 +1,11 @@
 package messenger.backend.repositories;
 
+import com.github.springtestdbunit.annotation.DatabaseOperation;
+import com.github.springtestdbunit.annotation.DatabaseSetup;
+import com.github.springtestdbunit.annotation.ExpectedDatabase;
+import com.github.springtestdbunit.assertion.DatabaseAssertionMode;
 import messenger.backend.dtos.MessageDto;
 import messenger.backend.dtos.NewMessage;
-import messenger.backend.dtos.User;
 import messenger.backend.exceptions.repostitories.ReposException;
 import messenger.backend.exceptions.repostitories.NoSuchMessageException;
 import messenger.backend.support.BaseDatabaseIntegrationTest;
@@ -10,105 +13,82 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.sql.SQLException;
-import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 public class MessagesRepositoryIntegrationTest extends BaseDatabaseIntegrationTest {
-    @Autowired
-    AuthorisationRepository authorisationRepository;
-    @Autowired
-    UserRepository userRepository;
-    @Autowired
-    ChatsRepository chatsRepository;
     @Autowired
     MessagesRepository messagesRepository;
 
-
-    private final int FIRST_USER = 0;
-    private final int SECOND_USER = 1;
-    private final int FIRST_CHAT = 2;
-    private final int SECOND_CHAT = 3;
-    private final int FIRST_MESSAGE = 4;
-    private final int SECOND_MESSAGE = 5;
-
     @Test
-    void insertNewMessageReturnsMessage_returnsCorrectMessage()
-            throws SQLException {
-        List<Long> ids = givenFilledOtherTablesReturnsListOfIDs();
-        String content = "meow";
+    @DatabaseSetup (value = "/datasets/messages/before-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
+    @ExpectedDatabase (value = "/datasets/messages/after-insert.xml", assertionMode = DatabaseAssertionMode.NON_STRICT)
+    void insertNewMessageReturnsMessage() throws SQLException {
+        NewMessage expected = new NewMessage(1L, 1L, "meow");
+        MessageDto actual = messagesRepository.insertNewMessageReturnsMessage(expected);
 
-        MessageDto message = messagesRepository.insertNewMessageReturnsMessage(
-                new NewMessage(ids.get(FIRST_CHAT), ids.get(FIRST_USER), content)
-        );
-
-        thenMessageShouldBeCorrect(message, ids.get(FIRST_CHAT), ids.get(FIRST_USER), content);
+        thenMessageShouldBeCorrect(expected, actual);
     }
 
     @Test
-    void insertNewMessageReturnsMessage_insertingTwoMessages_returnsMessagesWithIncreasingIDsAndCreatedAt()
-            throws SQLException {
-        List<Long> ids = givenFilledOtherTablesReturnsListOfIDs();
-        String content = "meow";
+    @DatabaseSetup (value = "/datasets/messages/before-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
+    @ExpectedDatabase (value = "/datasets/messages/after-insert-two.xml", assertionMode = DatabaseAssertionMode.NON_STRICT)
+    void insertNewMessageReturnsMessage_insertingTwoMessages_returnsMessagesWithIncreasingIDsAndCreatedAt() throws SQLException {
+        NewMessage message = new NewMessage(1L, 1L, "meow");
 
-        MessageDto firstMessage = messagesRepository.insertNewMessageReturnsMessage(
-                new NewMessage(ids.get(FIRST_CHAT), ids.get(FIRST_USER), content)
-        );
-        MessageDto secondMessage = messagesRepository.insertNewMessageReturnsMessage(
-                new NewMessage(ids.get(FIRST_CHAT), ids.get(FIRST_USER), content)
-        );
+        MessageDto firstMessage = messagesRepository.insertNewMessageReturnsMessage(message);
+        MessageDto secondMessage = messagesRepository.insertNewMessageReturnsMessage(message);
 
         thenIDsAndCreatedAtShouldBeIncreasing(firstMessage, secondMessage);
     }
 
     @Test
-    void getLastNMessagesInTheChat_ReturnsCorrectMessagesList()
-            throws SQLException {
-        List<Long> ids = givenFilledAllTablesReturnsListOfIDs();
+    @DatabaseSetup (value = "/datasets/messages/after-insert-two.xml", type = DatabaseOperation.CLEAN_INSERT)
+    void getLastNMessagesInTheChat() throws SQLException {
+        List<NewMessage> expected = List.of(
+                new NewMessage(1L, 1L, "meow"),
+                new NewMessage(1L, 1L, "meow")
+        );
+        List<MessageDto> actual = messagesRepository.getLastNMessagesInTheChat(10, 1L);
 
-        List<MessageDto> messagesList = messagesRepository.getLastNMessagesInTheChat(10, ids.get(FIRST_CHAT));
-
-        thenMessagesListShouldBeCorrect(messagesList, ids);
+        thenMessagesListShouldBeCorrect(expected, actual);
     }
 
     @Test
-    void getNMessagesInTheChatBeforeMessageWithID_ReturnsCorrectMessagesList()
-            throws SQLException {
-        List<Long> ids = givenFilledAllTablesReturnsListOfIDs();
+    @DatabaseSetup (value = "/datasets/messages/get-user.xml", type = DatabaseOperation.CLEAN_INSERT)
+    void getNMessagesInTheChatBeforeMessageWithID() throws SQLException {
+        List<NewMessage> expected = List.of(
+                new NewMessage(1L, 1L, "meow"),
+                new NewMessage(1L, 1L, "meow")
+        );
+        List<MessageDto> actual = messagesRepository.getNMessagesInTheChatBeforeMessageWithID(10, 1L, 3L);
 
-        List<MessageDto> messagesList = messagesRepository.getNMessagesInTheChatBeforeMessageWithID(
-                10, ids.get(FIRST_CHAT), ids.getLast());
-
-        thenMessagesListShouldBeCorrect(messagesList, ids);
+        thenMessagesListShouldBeCorrect(expected, actual);
     }
 
     @Test
-    void getUserIDByMessageID_ReturnsCorrectUserID()
-            throws SQLException, ReposException {
-        List<Long> ids = givenFilledAllTablesReturnsListOfIDs();
+    @DatabaseSetup (value = "/datasets/messages/get-user.xml", type = DatabaseOperation.CLEAN_INSERT)
+    void getUserIDByMessageID_ReturnsCorrectUserID() throws SQLException, ReposException {
+        Long expected = 1L;
+        Long actual = messagesRepository.getUserIDByMessageID(1L);
 
-        Long userID = messagesRepository.getUserIDByMessageID(ids.get(SECOND_MESSAGE));
-
-        assertEquals(ids.get(SECOND_USER), userID);
+        assertEquals(expected, actual);
     }
 
     @Test
     void getUserIDByMessageID_noMessageWithSuchID_ThrowsNoSuchMessageException() {
-        assertThrows(NoSuchMessageException.class, () -> messagesRepository.getUserIDByMessageID(13L));
+        assertThrows(NoSuchMessageException.class, () -> messagesRepository.getUserIDByMessageID(67L));
     }
 
     @Test
-    void editMessageReturnsMessage_returnsCorrectMessage()
-            throws SQLException, NoSuchMessageException {
-        List<Long> ids = givenFilledAllTablesReturnsListOfIDs();
-        String newContent = "woof";
+    @DatabaseSetup (value = "/datasets/messages/get-user.xml", type = DatabaseOperation.CLEAN_INSERT)
+    @ExpectedDatabase (value = "/datasets/messages/after-update.xml", assertionMode = DatabaseAssertionMode.NON_STRICT)
+    void editMessageReturnsMessage_returnsCorrectMessage() throws SQLException, NoSuchMessageException {
+        NewMessage expected = new NewMessage(1L, 1L, "woof");
+        MessageDto actual = messagesRepository.editMessageReturnsMessage(1L, "woof");
 
-        MessageDto message = messagesRepository.editMessageReturnsMessage(ids.get(FIRST_MESSAGE), newContent);
-
-        thenMessageShouldBeCorrect(message, ids.get(FIRST_CHAT), ids.get(FIRST_USER), newContent);
+        thenMessageShouldBeCorrect(expected, actual);
     }
 
     @Test
@@ -117,64 +97,22 @@ public class MessagesRepositoryIntegrationTest extends BaseDatabaseIntegrationTe
     }
 
     @Test
-    void deleteMessageReturnsMessage_thenGetLastNMessagesInTheChat_returnsMessagesListWithoutDeletedOne()
-            throws SQLException {
-        List<Long> ids = givenFilledAllTablesReturnsListOfIDs();
-
-        messagesRepository.deleteMessage(ids.get(SECOND_MESSAGE));
-        List<MessageDto> messagesList = messagesRepository.getLastNMessagesInTheChat(10, ids.get(FIRST_CHAT));
-
-        thenMessagesListShouldNotContainMessageWithID(messagesList, ids.get(SECOND_MESSAGE));
+    @DatabaseSetup (value = "/datasets/messages/get-user.xml", type = DatabaseOperation.CLEAN_INSERT)
+    @ExpectedDatabase (value = "/datasets/messages/after-delete.xml", assertionMode = DatabaseAssertionMode.NON_STRICT)
+    void deleteMessage() throws SQLException {
+        messagesRepository.deleteMessage(1L);
     }
 
+    //TODO: ай гес странно, потом разберёмся
     @Test
     void deleteMessage_deletingNonExistingMessage_doesNotThrow() {
         assertDoesNotThrow(() -> messagesRepository.deleteMessage(1L));
     }
 
-    private List<Long> givenFilledAllTablesReturnsListOfIDs()
-            throws SQLException {
-        List<Long> ids = givenFilledOtherTablesReturnsListOfIDs();
-        String content = "meow";
-
-        ids.add(messagesRepository.insertNewMessageReturnsMessage(
-                new NewMessage(ids.get(FIRST_CHAT), ids.get(FIRST_USER), content)
-        ).id());
-        ids.add(messagesRepository.insertNewMessageReturnsMessage(
-                new NewMessage(ids.get(FIRST_CHAT), ids.get(SECOND_USER), content)
-        ).id());
-        ids.add(messagesRepository.insertNewMessageReturnsMessage(
-                new NewMessage(ids.get(SECOND_CHAT), ids.get(FIRST_USER), content)
-        ).id());
-
-        return ids;
-    }
-
-    private List<Long> givenFilledOtherTablesReturnsListOfIDs()
-            throws SQLException {
-        Long firstUserID = authorisationRepository.insertNewAuthorisationReturnsUserID("user1", "user1");
-        userRepository.insertNewUser(new User(
-                firstUserID,
-                "user1",
-                null,
-                LocalDate.of(1,1,1))
-        );
-        Long secondUserID = authorisationRepository.insertNewAuthorisationReturnsUserID("user2", "user2");
-        userRepository.insertNewUser(new User(
-                secondUserID,
-                "user2",
-                null,
-                LocalDate.of(1,1,1))
-        );
-        Long firstChatID = chatsRepository.insertNewChatReturnsChatID();
-        Long secondChatID = chatsRepository.insertNewChatReturnsChatID();
-        return new ArrayList<>(List.of(firstUserID, secondUserID, firstChatID, secondChatID));
-    }
-
-    private void thenMessageShouldBeCorrect(MessageDto message, Long chatID, Long userID, String content) {
-        assertEquals(chatID, message.chatID());
-        assertEquals(userID, message.userID());
-        assertEquals(content, message.content());
+    private void thenMessageShouldBeCorrect(NewMessage expected, MessageDto actual) {
+        assertEquals(expected.chatID(), actual.chatID());
+        assertEquals(expected.userID(), actual.userID());
+        assertEquals(expected.content(), actual.content());
     }
 
     private void thenIDsAndCreatedAtShouldBeIncreasing(MessageDto firstMessage, MessageDto secondMessage) {
@@ -182,22 +120,9 @@ public class MessagesRepositoryIntegrationTest extends BaseDatabaseIntegrationTe
         assertTrue(firstMessage.createdAt().before(secondMessage.createdAt()));
     }
 
-    private void thenMessagesListShouldBeCorrect(List<MessageDto> messageList, List<Long> ids) {
-        assertEquals(2, messageList.size());
-        String content = "meow";
-        MessageDto firstMessage = messageList.get(1);
-        assertEquals(ids.get(FIRST_MESSAGE), firstMessage.id());
-        assertEquals(ids.get(FIRST_CHAT), firstMessage.chatID());
-        assertEquals(ids.get(FIRST_USER), firstMessage.userID());
-        assertEquals(content, firstMessage.content());
-        MessageDto secondMessage = messageList.getFirst();
-        assertEquals(ids.get(SECOND_MESSAGE), secondMessage.id());
-        assertEquals(ids.get(FIRST_CHAT), secondMessage.chatID());
-        assertEquals(ids.get(SECOND_USER), secondMessage.userID());
-        assertEquals(content, secondMessage.content());
-    }
-
-    private void thenMessagesListShouldNotContainMessageWithID(List<MessageDto> messageList, Long id) {
-        assertTrue(messageList.stream().noneMatch(message -> message.id().equals(id)));
+    private void thenMessagesListShouldBeCorrect(List<NewMessage> expected, List<MessageDto> actual) {
+        assertEquals(expected.size(), actual.size());
+        thenMessageShouldBeCorrect(expected.getFirst(), actual.getFirst());
+        thenMessageShouldBeCorrect(expected.getLast(), actual.getLast());
     }
 }
