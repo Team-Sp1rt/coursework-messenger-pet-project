@@ -36,6 +36,7 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
     const [pendingLink, setPendingLink] = useState<{
         href: string;
         isThreat: boolean;
+        isUnavailable: boolean;
         threatTypes: string[];
     } | null>(null);
 
@@ -134,15 +135,26 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
     const handleLinkClick = async (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
         e.preventDefault();
 
-        const result = await checkLinkRequest({ url: href }).catch(() => null);
+        let result: { status: string; threatTypes?: string[] } | null;
+        let isUnavailable = false;
+
+        try {
+            result = await checkLinkRequest({ url: href });
+        } catch {
+            isUnavailable = true;
+            result = null;
+        }
+
+        const isThreat = result?.status === 'THREAT_FOUND';
 
         setPendingLink({
             href,
-            isThreat: result?.status === 'THREAT_FOUND',
+            isThreat,
+            isUnavailable,
             threatTypes: result?.threatTypes ?? [],
         });
 
-        if (result?.status !== 'THREAT_FOUND') {
+        if (!isThreat && !isUnavailable) {
             window.open(href, '_blank', 'noopener,noreferrer');
         }
     };
@@ -238,9 +250,12 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
                 />
             )}
 
-            {pendingLink?.isThreat && (
+            {(pendingLink?.isThreat || pendingLink?.isUnavailable) && (
                 <LinkConfirmModal
                     href={pendingLink.href}
+                    isThreat={pendingLink.isThreat}
+                    isUnavailable={pendingLink.isUnavailable}
+                    threatTypes={pendingLink.threatTypes}
                     onCancel={() => setPendingLink(null)}
                     onConfirm={() => {
                         window.open(pendingLink.href, '_blank', 'noopener,noreferrer');
