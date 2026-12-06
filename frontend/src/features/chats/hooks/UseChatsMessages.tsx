@@ -9,14 +9,26 @@ export function useChatMessages(currentUserId: number | null) {
 
     const [nextBeforeMessageId, setNextBeforeMessageId] = useState<Record<string, number | null>>({});
     const [loadingOlderFor, setLoadingOlderFor] = useState<Set<string>>(new Set());
- 
+
+    const initEmptyHistory = (chatId: string) => {
+        setMessagesByChat((prev) => ({ ...prev, [chatId]: prev[chatId] ?? [] }));
+        setLoadedHistoryFor((prev) => new Set(prev).add(chatId));
+        setNextBeforeMessageId((prev) => ({ ...prev, [chatId]: null }));
+    };
+
     const loadHistory = (chatId: string) => {
         if (loadedHistoryFor.has(chatId)) return;
- 
+
         getChatMessagesRequest(Number(chatId)).then((res) => {
             const uiMessages = [...res.items].reverse().map((m) => mapMessage(m, currentUserId));
- 
-            setMessagesByChat((prev) => ({ ...prev, [chatId]: uiMessages }));
+            const historyIds = new Set(uiMessages.map((m) => m.id));
+
+            setMessagesByChat((prev) => {
+                const alreadyThere = prev[chatId] ?? [];
+                const extra = alreadyThere.filter((m) => !historyIds.has(m.id));
+                return { ...prev, [chatId]: [...uiMessages, ...extra] };
+            });
+
             setLoadedHistoryFor((prev) => new Set(prev).add(chatId));
             setNextBeforeMessageId((prev) => ({ ...prev, [chatId]: res.nextBeforeMessageId }));
         });
@@ -80,6 +92,7 @@ export function useChatMessages(currentUserId: number | null) {
 
     return {
         messagesByChat,
+        initEmptyHistory,
         loadHistory,
         loadOlderMessages,
         hasMoreHistory,

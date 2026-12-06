@@ -1,0 +1,19 @@
+{
+  "items": [
+    {
+      "id": 103,
+      "chatId": 10,
+      "userId": 1,
+      "content": "Latest message",
+      "createdAt": "ignored"
+    },
+    {
+      "id": 102,
+      "chatId": 10,
+      "userId": 2,
+      "content": "Second message",
+      "createdAt": "ignored"
+    }
+  ],
+  "nextBeforeMessageId": 102
+}

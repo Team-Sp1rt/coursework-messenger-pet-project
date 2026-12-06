@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dataset>
+    <authorisation login="test-login"/>
+    <users username="test-user" bio="" birthday="2000-01-01"/>
+</dataset>

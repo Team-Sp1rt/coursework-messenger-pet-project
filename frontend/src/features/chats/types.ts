@@ -10,6 +10,7 @@ export interface Chat {
     lastMessage: string;
     time: string;
     lastMessageAt: string | null;
+    lastMessageId: string | null;
 }
 
 export interface SearchUsersPayload {
@@ -58,4 +59,13 @@ export interface ChatMessageUI {
     content: string;
     time: string;
     isOwn: boolean;
+}
+
+export interface CheckLinkPayload {
+    url: string;
+}
+
+export interface CheckLinkResponseDto {
+    status: 'NO_THREATS_FOUND' | 'THREAT_FOUND';
+    threatTypes: string[];
 }

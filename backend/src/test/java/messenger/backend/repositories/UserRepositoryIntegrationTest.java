@@ -1,23 +1,24 @@
 package messenger.backend.repositories;
 
+import com.github.springtestdbunit.DbUnitTestExecutionListener;
+import com.github.springtestdbunit.annotation.*;
+import com.github.springtestdbunit.assertion.DatabaseAssertionMode;
 import messenger.backend.dtos.User;
-import messenger.backend.exceptions.repostitories.ReposException;
 import messenger.backend.exceptions.repostitories.NoSuchUserException;
 import messenger.backend.generated.model.UserSummary;
-import org.junit.jupiter.api.BeforeEach;
+import messenger.backend.support.BaseDatabaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestExecutionListeners;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import javax.sql.DataSource;
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,61 +26,39 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-//TODO: переделать нахуй тесты
-
-@SpringBootTest
-@Testcontainers
-class UserRepositoryIntegrationTest {
-
-    @Container
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16")
-            .withDatabaseName("messenger")
-            .withUsername("messenger")
-            .withPassword("messenger");
-
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
-
+class UserRepositoryIntegrationTest  extends BaseDatabaseIntegrationTest {
     @Autowired
     UserRepository userRepository;
-    @Autowired
-    AuthorisationRepository authorisationRepository;
-    @Autowired
-    DataSource dataSource;
 
-    @BeforeEach
-    void cleanDatabase() throws SQLException {
-        try (Connection conn = dataSource.getConnection();
-             Statement stmt = conn.createStatement()) {
-            stmt.execute("TRUNCATE TABLE authorisation, users, chat_members, chats, messages RESTART IDENTITY");
-        }
+    @Test
+    @DatabaseSetup(value = "/datasets/user/before-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
+    @ExpectedDatabase(value = "/datasets/user/after-insert.xml", assertionMode = DatabaseAssertionMode.NON_STRICT)
+    void insertNewUser() throws SQLException {
+        User newUser = new User(1L, "meow", "", LocalDate.of(2000, 1, 1));
+        userRepository.insertNewUser(newUser);
     }
 
     @Test
-    void insertNewUser_thenGetUserByID_returnsCorrectData() throws SQLException, NoSuchUserException {
-        Long id = givenUserInDB("meow", LocalDate.of(2000, 1, 1));
+    @DatabaseSetup(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
+    void getUserById()throws SQLException, NoSuchUserException {
+        User expected = new User (1L, "meow", "", LocalDate.of(2000, 1, 1));
+        User actual = userRepository.getUserByID(1L);
 
-        User user = userRepository.getUserByID(id);
-
-        assertEquals(user, new User(id, "meow", "", LocalDate.of(2000, 1, 1)));
+        assertEquals(expected, actual);
     }
 
     @Test
     void getUserByIDTest_incorrectID_throwsNoSuchUserException() {
-        assertThrows(NoSuchUserException.class, () -> userRepository.getUserByID(13L));
+        assertThrows(NoSuchUserException.class, () -> userRepository.getUserByID(67L));
     }
 
     @Test
-    void insertNewUser_thenGetUserSummaryByID_returnsCorrectData() throws SQLException, NoSuchUserException {
-        Long id = givenUserInDB("meow", LocalDate.of(2000, 1, 1));
+    @DatabaseSetup(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
+    void getUserSummaryByID() throws SQLException, NoSuchUserException {
+        UserSummary expected = new UserSummary (1L, "meow");
+        UserSummary actual = userRepository.getUserSummaryByID(1L);
 
-        UserSummary user = userRepository.getUserSummaryByID(id);
-
-        assertEquals(user, new UserSummary(id, "meow"));
+        assertEquals(expected, actual);
     }
 
     @Test
@@ -88,73 +67,49 @@ class UserRepositoryIntegrationTest {
     }
 
     @Test
-    void insertNewUser_thenGetUserSummariesByIDs_returnsCorrectData() throws SQLException, NoSuchUserException {
-        Set<Long> ids = Set.of(
-                givenUserInDB("meow", LocalDate.of(2000, 1, 1), "1"),
-                givenUserInDB("woof", LocalDate.of(2000, 1, 1), "2"),
-                givenUserInDB("oink", LocalDate.of(2000, 1, 1), "3")
-        );
-
-
-        List<UserSummary> actualList = userRepository.getUserSummariesByIDs(ids);
-
-        List<UserSummary> expectedList = List.of(
+    @DatabaseSetup(value = "/datasets/user/get-user-summaries.xml", type = DatabaseOperation.CLEAN_INSERT)
+    void getUserSummariesByIDs() throws SQLException, NoSuchUserException {
+        List<UserSummary> expected = List.of(
                 new UserSummary(1L, "meow"),
                 new UserSummary(2L, "woof"),
                 new UserSummary(3L, "oink")
         );
-        assertEquals(expectedList, actualList);
+        List<UserSummary> actual = userRepository.getUserSummariesByIDs(Set.of(1L, 2L, 3L));
+
+        assertEquals(expected, actual);
     }
 
-    //Фу
     @Test
-    void getNUserSummariesStartingWithSubstring_returnsCorrectSortedUserSummariesList() throws SQLException, NoSuchUserException {
-        Long[] ids = new Long[5];
-        ids[0] = givenUserInDB("meow", LocalDate.of(2000, 1, 1), "1");
-        ids[1] = givenUserInDB("meow-meow", LocalDate.of(2000, 1, 1), "2");
-        ids[2] = givenUserInDB("123meow-meow", LocalDate.of(2000, 1, 1), "3");
-        ids[3] = givenUserInDB("meow-meow-meow", LocalDate.of(2000, 1, 1), "4");
-        ids[4] = givenUserInDB("moo", LocalDate.of(2000, 1, 1), "5");
-
-        List<UserSummary> actualUserSummariesList = userRepository.getNUserSummariesOfUsersWithSubstringInUsername("meow", 5);
-
-        List<UserSummary> expectedUserSummariesList = new ArrayList<>(List.of(
-                new UserSummary(ids[2], "123meow-meow"),
-                new UserSummary(ids[0], "meow"),
-                new UserSummary(ids[1], "meow-meow"),
-                new UserSummary(ids[3], "meow-meow-meow"))
+    @DatabaseSetup(value = "/datasets/user/get-n-user-summaries-starting-with-substring.xml", type = DatabaseOperation.CLEAN_INSERT)
+    void getNUserSummariesStartingWithSubstring() throws SQLException, NoSuchUserException {
+        List<UserSummary> expected = new ArrayList<>(List.of(
+                new UserSummary(3L, "123meow-meow"),
+                new UserSummary(1L, "meow"),
+                new UserSummary(2L, "meow-meow"),
+                new UserSummary(4L, "meow-meow-meow"))
         );
-        assertEquals(expectedUserSummariesList, actualUserSummariesList);
+        List<UserSummary> actual = userRepository.getNUserSummariesOfUsersWithSubstringInUsername("meow", 5);
+
+        assertEquals(expected, actual);
     }
 
+    //TODO: странное поведение, чёт фигню я делал тогда видимо надо поправить потом
     @Test
     void getNUserSummariesStartingWithSubstring_noUsersWithSimilarUsername_throwsNoSuchUserException() {
         assertThrows(NoSuchUserException.class, () -> userRepository.getNUserSummariesOfUsersWithSubstringInUsername("oink", 13));
     }
 
     @Test
-    void changeUserBioByID_editingExistingUser_returnsCorrectData() throws SQLException, NoSuchUserException {
-        Long id = givenUserInDB("meow", LocalDate.of(2000, 1, 1));
+    @DatabaseSetup(value = "/datasets/user/after-insert.xml", type = DatabaseOperation.CLEAN_INSERT)
+    void changeUserBioByIDReturnsUser() throws SQLException, NoSuchUserException {
+        User expected = new User(1L, "meow", "meow-meow-meow", LocalDate.of(2000, 1, 1));
+        User actual = userRepository.changeUserBioByIDReturnsUser(1L, "meow-meow-meow");
 
-        User actualUser = userRepository.changeUserBioByIDReturnsUser(id, "meow-meow-meow");
-
-        User expectedUser = new User(id, "meow", "meow-meow-meow", LocalDate.of(2000, 1, 1));
-        assertEquals(expectedUser, actualUser);
+        assertEquals(expected, actual);
     }
 
     @Test
     void changeUserBioByID_editingNotExistingUser_throwsNoSuchUserException() {
         assertThrows(NoSuchUserException.class, () -> userRepository.changeUserBioByIDReturnsUser(52L, "meow-meow-meow"));
-    }
-
-
-    private Long givenUserInDB(String username, LocalDate birthday) throws SQLException {
-        return givenUserInDB(username, birthday, "");
-    }
-
-    private Long givenUserInDB(String username, LocalDate birthday, String loginDifference) throws SQLException {
-        Long id = authorisationRepository.insertNewAuthorisationReturnsUserID("meow" + loginDifference, "meow-meow");
-        userRepository.insertNewUser(new User(id, username, "", birthday));
-        return id;
     }
 }

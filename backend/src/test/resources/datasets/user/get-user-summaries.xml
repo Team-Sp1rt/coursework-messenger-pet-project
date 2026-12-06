@@ -1,0 +1,8 @@
+<dataset>
+    <authorisation id="1" login="meow" password_hash="meow-meow"/>
+    <authorisation id="2" login="woof" password_hash="woof-woof"/>
+    <authorisation id="3" login="oink" password_hash="oink-oink"/>
+    <users id="1" username="meow" bio="" birthday="2000-01-01"/>
+    <users id="2" username="woof" bio="" birthday="2000-01-01"/>
+    <users id="3" username="oink" bio="" birthday="2000-01-01"/>
+</dataset>

@@ -1,13 +1,14 @@
 package messenger.backend.messaging;
 
-
+import messenger.backend.dtos.*;
+import messenger.backend.dtos.requests.EditMessageRequest;
+import messenger.backend.dtos.requests.SendMessageRequest;
+import messenger.backend.exceptions.repostitories.NoSuchMessageException;
+import messenger.backend.generated.model.Message;
+import messenger.backend.repositories.*;
 import messenger.backend.services.JwtService;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
@@ -15,49 +16,20 @@ import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.socket.WebSocketHttpHeaders;
-import org.springframework.web.socket.client.standard.StandardWebSocketClient;
-import org.springframework.web.socket.messaging.WebSocketStompClient;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import messenger.backend.dtos.User;
-import messenger.backend.repositories.AuthorisationRepository;
-import messenger.backend.repositories.ChatMembersRepository;
-import messenger.backend.repositories.ChatsRepository;
-import messenger.backend.repositories.UserRepository;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Testcontainers
-class WebSocketIntegrationTest {
+class WebSocketIntegrationTest extends BaseWebSocketIntegrationTest {
 
-    @Container
-    static PostgreSQLContainer postgres =
-            new PostgreSQLContainer("postgres:16")
-                    .withDatabaseName("messenger")
-                    .withUsername("messenger")
-                    .withPassword("messenger");
-
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
-
-    @LocalServerPort
-    private int port;
+    private record TestData(User user, Long chatId, String token) {}
 
     @Autowired
     private JwtService jwtService;
@@ -75,21 +47,11 @@ class WebSocketIntegrationTest {
     private ChatsRepository chatsRepository;
 
     @Autowired
+    private MessagesRepository messagesRepository;
+
+    @Autowired
     private ChatMembersRepository chatMembersRepository;
 
-    private WebSocketStompClient stompClient;
-
-    @BeforeEach
-    void setUp() {
-        stompClient = new WebSocketStompClient(
-                new StandardWebSocketClient()
-        );
-    }
-
-    @AfterEach
-    void tearDown() {
-        stompClient.stop();
-    }
 
     @Test
     void connectWithValidJwt_establishesStompSession() throws Exception {
@@ -184,4 +146,183 @@ class WebSocketIntegrationTest {
         String errorMessage = stompError.get(5, TimeUnit.SECONDS);
         assertTrue(errorMessage.contains("UNAUTHORIZED: JWT is invalid or expired"));
     }
+
+
+    @Test
+    public void sendMessage_validRequest_savesMessageAndPublishesEvent()
+            throws Exception {
+
+        TestData data = createTestData("User3");
+
+        StompSession session = connect(data.token());
+
+        try {
+            CompletableFuture<MessageChangedEvent> received = subscribe(
+                    session,
+                    data.chatId(),
+                    data.token(),
+                    MessageChangedEvent.class
+            );
+
+            StompHeaders sendHeaders = createSendHeaders(
+                    "/app/chats/" + data.chatId() + "/messages",
+                    data.token()
+            );
+
+            session.send(
+                    sendHeaders,
+                    new SendMessageRequest("Successful test")
+            );
+
+            MessageChangedEvent event = received.get(5, TimeUnit.SECONDS);
+
+            assertEquals(ChatEventType.MESSAGE_CREATED, event.type());
+
+            Message message = event.message();
+
+            assertEquals("Successful test", message.getContent());
+            assertEquals(data.chatId(), message.getChatId());
+            assertEquals(data.user().id(), message.getUserId());
+
+            Long savedUserId = messagesRepository
+                    .getUserIDByMessageID(message.getId());
+
+            assertEquals(data.user().id(), savedUserId);
+        } finally {
+            session.disconnect();
+        }
+    }
+
+
+    @Test
+    public void editMessage_validRequest_savesMessageAndPublishesEvent()
+            throws Exception {
+
+        TestData data = createTestData("User33");
+
+        NewMessage newMessage = new NewMessage(
+                data.chatId(),
+                data.user().id(),
+                "Message"
+        );
+
+        messenger.backend.dtos.MessageDto oldMessage =
+                messagesRepository.insertNewMessageReturnsMessage(newMessage);
+
+        StompSession session = connect(data.token());
+
+        try {
+            CompletableFuture<MessageChangedEvent> received = subscribe(
+                    session,
+                    data.chatId(),
+                    data.token(),
+                    MessageChangedEvent.class
+            );
+
+            StompHeaders sendHeaders = createSendHeaders(
+                    "/app/chats/" + data.chatId()
+                            + "/messages/" + oldMessage.id() + "/edit",
+                    data.token()
+            );
+
+            session.send(
+                    sendHeaders,
+                    new EditMessageRequest("Successful test")
+            );
+
+            MessageChangedEvent event = received.get(5, TimeUnit.SECONDS);
+
+            assertEquals(ChatEventType.MESSAGE_UPDATED, event.type());
+
+            Message message = event.message();
+
+            assertEquals("Successful test", message.getContent());
+            assertEquals(data.chatId(), message.getChatId());
+            assertEquals(data.user().id(), message.getUserId());
+            assertEquals(oldMessage.id(), message.getId());
+            assertNotEquals(oldMessage.content(), message.getContent());
+        } finally {
+            session.disconnect();
+        }
+    }
+
+
+    @Test
+    public void deleteMessage_validRequest_PublishesEvent()
+            throws Exception {
+
+        TestData data = createTestData("User333");
+
+        NewMessage newMessage = new NewMessage(
+                data.chatId(),
+                data.user().id(),
+                "Message"
+        );
+
+        messenger.backend.dtos.MessageDto oldMessage =
+                messagesRepository.insertNewMessageReturnsMessage(newMessage);
+
+        StompSession session = connect(data.token());
+
+        try {
+            CompletableFuture<MessageDeletedEvent> received = subscribe(
+                    session,
+                    data.chatId(),
+                    data.token(),
+                    MessageDeletedEvent.class
+            );
+
+            StompHeaders sendHeaders = createSendHeaders(
+                    "/app/chats/" + data.chatId()
+                            + "/messages/" + oldMessage.id() + "/delete",
+                    data.token()
+            );
+
+            session.send(
+                    sendHeaders,
+                    new byte[0]
+            );
+
+            MessageDeletedEvent event = received.get(5, TimeUnit.SECONDS);
+
+            assertEquals(ChatEventType.MESSAGE_DELETED, event.type());
+
+            assertEquals(data.chatId(), event.chatId());
+            assertEquals(oldMessage.id(), event.messageId());
+
+            assertThrows(
+                    NoSuchMessageException.class,
+                    () -> messagesRepository.getUserIDByMessageID(oldMessage.id())
+            );
+        } finally {
+            session.disconnect();
+        }
+    }
+
+
+    private TestData createTestData(String username) throws SQLException {
+        Long userId = authorisationRepository
+                .insertNewAuthorisationReturnsUserID(username, "333");
+
+        User user = new User(
+                userId,
+                username,
+                "woman",
+                LocalDate.of(2003, 1, 25)
+        );
+
+        userRepository.insertNewUser(user);
+
+        Long chatId = chatsRepository.insertNewChatReturnsChatID();
+
+        chatMembersRepository.insertNewChatMember(chatId, user.id());
+
+        String token = jwtService.generateAccessToken(
+                user.id(),
+                user.username()
+        );
+
+        return new TestData(user, chatId, token);
+    }
+
 }
