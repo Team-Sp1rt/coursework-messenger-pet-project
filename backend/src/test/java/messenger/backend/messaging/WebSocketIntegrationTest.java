@@ -8,16 +8,10 @@ import messenger.backend.exceptions.repostitories.NoSuchMessageException;
 import messenger.backend.generated.model.Message;
 import messenger.backend.repositories.*;
 import messenger.backend.services.JwtService;
-import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
-import org.springframework.messaging.converter.JacksonJsonMessageConverter;
-import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
@@ -27,13 +21,10 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.socket.WebSocketHttpHeaders;
-import org.springframework.web.socket.client.standard.StandardWebSocketClient;
-import org.springframework.web.socket.messaging.WebSocketStompClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import java.lang.reflect.Type;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.Instant;
@@ -45,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
-class WebSocketIntegrationTest {
+class WebSocketIntegrationTest extends BaseWebSocketIntegrationTest {
 
     private record TestData(User user, Long chatId, String token) {}
 
@@ -62,9 +53,6 @@ class WebSocketIntegrationTest {
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
     }
-
-    @LocalServerPort
-    private int port;
 
     @Autowired
     private JwtService jwtService;
@@ -87,23 +75,6 @@ class WebSocketIntegrationTest {
     @Autowired
     private ChatMembersRepository chatMembersRepository;
 
-    private WebSocketStompClient stompClient;
-
-    @BeforeEach
-    void setUp() {
-        stompClient = new WebSocketStompClient(
-                new StandardWebSocketClient()
-        );
-
-        stompClient.setMessageConverter(
-                new JacksonJsonMessageConverter()
-        );
-    }
-
-    @AfterEach
-    void tearDown() {
-        stompClient.stop();
-    }
 
     @Test
     void connectWithValidJwt_establishesStompSession() throws Exception {
@@ -375,76 +346,6 @@ class WebSocketIntegrationTest {
         );
 
         return new TestData(user, chatId, token);
-    }
-
-
-    private StompSession connect(String token) throws Exception {
-        StompHeaders connectHeaders = new StompHeaders();
-        connectHeaders.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-
-        String url = "ws://localhost:" + port + "/ws";
-
-        return stompClient.connectAsync(
-                url,
-                new WebSocketHttpHeaders(),
-                connectHeaders,
-                new StompSessionHandlerAdapter() {},
-                new Object[0]
-        ).get(5, TimeUnit.SECONDS);
-    }
-
-
-    private <T> CompletableFuture<T> subscribe(
-            StompSession session,
-            Long chatId,
-            String token,
-            Class<T> eventClass
-    ) {
-        CompletableFuture<T> received = new CompletableFuture<>();
-
-        StompHeaders subscribeHeaders = new StompHeaders();
-
-        subscribeHeaders.setDestination(
-                "/topic/chats/" + chatId + "/events"
-        );
-
-        subscribeHeaders.add(
-                HttpHeaders.AUTHORIZATION,
-                "Bearer " + token
-        );
-
-        session.subscribe(
-                subscribeHeaders,
-                new StompFrameHandler() {
-
-                    @Override
-                    public @NotNull Type getPayloadType(
-                            @NotNull StompHeaders headers
-                    ) {
-                        return eventClass;
-                    }
-
-                    @Override
-                    public void handleFrame(
-                            @NotNull StompHeaders headers,
-                            Object payload
-                    ) {
-                        received.complete(eventClass.cast(payload));
-                    }
-                }
-        );
-
-        return received;
-    }
-
-
-    private StompHeaders createSendHeaders(String destination, String token) {
-        StompHeaders headers = new StompHeaders();
-
-        headers.setDestination(destination);
-        headers.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-
-        return headers;
     }
 
 }
